@@ -1,0 +1,86 @@
+services:
+  templateprojectapi:
+    image: ${DOCKER_REGISTRY-}templateprojectapi
+    container_name: template_project_api
+    build:
+      context: .
+      dockerfile: src/Presentation/TemplateProjectApi/Dockerfile
+    networks:
+      - template_project_network
+    depends_on:
+      - template_project_db
+      - seq
+    ports:
+      - "8000:8000"
+      - "8081:8081"
+    environment:
+      - DB_CONNECTION=Host=template_project_db;Port=5432;Database=TemplateProjectDev;Username=admin;Password=Pruebas123$
+
+  templateprojectweb:
+    container_name: template_project_web
+    build:
+      context: ./src/Presentation/TemplateProjectWeb
+      dockerfile: Dockerfile
+    ports:
+      - "4200:4200"
+    networks:
+      - template_project_network
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ./src/Presentation/TemplateProjectWeb:/usr/src/app
+    command: >
+      sh -c "npm install && npx ng serve --host 0.0.0.0 --port 4200"
+
+  template_project_db:
+    image: postgres:latest
+    container_name: template_project_db
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: Pruebas123$
+      POSTGRES_DB: TemplateProjectDev
+    networks:
+      - template_project_network
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  mail_server_dev:
+    image: 'axllent/mailpit:latest'
+    container_name: mailpit
+    restart: unless-stopped
+    volumes:
+      - mailpit_data:/data
+    ports:
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP
+    networks:
+      - template_project_network
+
+  seq:
+    image: datalust/seq:latest
+    container_name: seq
+    restart: unless-stopped
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_ADMINPASSWORD=admin123
+    ports:
+      - "5341:80" # Seq Web UI
+    volumes:
+      - seq_data:/data
+    networks:
+      - template_project_network
+
+volumes:
+      db_data:
+        driver: local
+      mailpit_data:
+        driver: local
+      seq_data:
+        driver: local
+
+networks:
+      template_project_network:
+        driver: bridge
